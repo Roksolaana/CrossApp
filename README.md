@@ -17,6 +17,7 @@
 - [Лабораторна 8: async/await, скасування, доменні винятки, unit-тести](#лабораторна-8-asyncawait-скасування-доменні-винятки-unit-тести)
 - [Лабораторна 9: шляхи, конфігурація, secrets](#лабораторна-9-шляхи-конфігурація-secrets)
 - [Лабораторна 10: Minimal API, CRUD, валідація, OpenAPI (Scalar)](#лабораторна-10-minimal-api-crud-валідація-openapi-scalar)
+- [Лабораторна 11: EF Core, SQLite, міграції](#лабораторна-11-ef-core-sqlite-міграції)
 
 ## Запуск
 
@@ -1122,3 +1123,37 @@ curl -i "http://localhost:5080/api/products/low-stock?threshold=50"   # 200
 #### 4. Інтеграційні тести
 
 `tests/Api.Tests` (xUnit, `WebApplicationFactory<Program>`): POST дає 201, а `Location` веде до створеного запису; 400 з переліком полів; 404 для невідомого id; DELETE → GET дає 404; пошук і пагінація. Запуск: `dotnet test`.
+
+## Лабораторна 11: EF Core, SQLite, міграції
+
+### Структура
+
+- `src/Core`: доменна модель та інтерфейси, без EF Core.
+- `src/Infrastructure`: `Persistence/` (`ProductRow`, `BatchRow`, `AppDbContext`), `EfCatalogStore.cs`, `Migrations/`.
+- `src/Api`: `Program.cs` реєструє `AddDbContext` і `AddScoped<ICatalogStore, EfCatalogStore>`.
+- Залежності: Api → Core, Infrastructure; Infrastructure → Core.
+
+### Рядок підключення
+
+Ключ `ConnectionStrings:AppDb` у `appsettings.json`, за замовчуванням `Data Source=data/app.db`. Відносний шлях рахується від каталогу застосунку, файл: `src/Api/data/app.db`. Змінити можна змінною середовища `ConnectionStrings__AppDb`.
+
+### Міграції
+
+```bash
+dotnet tool install --global dotnet-ef --version "10.*"
+dotnet ef migrations add <Назва> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+
+У Development схема застосовується автоматично при старті. Файли `*.db` у git не додаються, `Migrations/` додаються.
+
+### Як скинути БД
+
+Зупинити Api, видалити `src/Api/data/app.db*` і виконати `dotnet ef database update ...`.
+
+### Рішення
+
+- Persistence-моделі `ProductRow` і `BatchRow` (1:N, каскадне видалення), `Product` не змінено.
+- Дублікат артикула або id дає `409` через `DomainException` і `DomainExceptionHandler`.
+- Тести працюють із тимчасовою БД (`ApiFactory`).
+- Відмінність від лаб. 10: сховище в пам'яті було Singleton, а `EfCatalogStore` зареєстровано як Scoped, бо `DbContext` не потокобезпечний і має жити один запит. `lock` більше не потрібен: за паралельний доступ відповідає база.

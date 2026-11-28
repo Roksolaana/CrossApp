@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Api.Tests;
 
-public sealed class ProductsApiTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ProductsApiTests(ApiFactory factory)
+    : IClassFixture<ApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 
@@ -89,5 +89,16 @@ public sealed class ProductsApiTests(WebApplicationFactory<Program> factory)
         Assert.Equal(3, page1.Total);
         Assert.Equal(2, page1.Items.Count);
         Assert.Single(page2.Items);
+    }
+    [Fact]
+    public async Task Post_with_duplicate_sku_returns_409()
+    {
+        var sku = $"D-{Guid.NewGuid():N}"[..10];
+
+        var first = await _client.PostAsJsonAsync("/api/products", NewProduct(sku));
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        var second = await _client.PostAsJsonAsync("/api/products", NewProduct(sku));
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }
 }

@@ -4,8 +4,11 @@ using Api.Endpoints;
 using Api.Errors;
 using Api.Validators;
 using Core.Abstractions;
-using Core.Storage;
 using FluentValidation;
+using Infrastructure;
+using Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,13 +18,29 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 
+var rawConnection = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
+var connection = new SqliteConnectionStringBuilder(rawConnection);
+if (!Path.IsPathRooted(connection.DataSource))
+{
+    var fullPath = Path.Combine(builder.Environment.ContentRootPath, connection.DataSource);
+    Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+    connection.DataSource = fullPath;
+}
+
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IValidator<SaveProductRequest>, SaveProductRequestValidator>();
-builder.Services.AddSingleton<ICatalogStore>(_ => new InMemoryCatalogStore());
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection.ConnectionString));
+builder.Services.AddScoped<ICatalogStore, EfCatalogStore>();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
