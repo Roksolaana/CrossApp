@@ -1,0 +1,151 @@
+@page "/products/new"
+@page "/products/{Id}"
+@rendermode InteractiveServer
+@inject ProductsApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsNew ? "Новий товар" : "Редагування товару")</PageTitle>
+
+<h1>@(IsNew ? "Новий товар" : "Редагування товару")</h1>
+
+@if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+    <a href="/products">До списку</a>
+}
+else if (editContext is null)
+{
+    <p><em>Завантаження…</em></p>
+}
+else
+{
+    <EditForm EditContext="editContext" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+
+        @if (formError is not null)
+        {
+            <div class="alert alert-danger">@formError</div>
+        }
+
+        <div class="mb-3">
+            <label class="form-label" for="sku">Артикул</label>
+            <InputText id="sku" class="form-control" @bind-Value="model.Sku" />
+            <ValidationMessage For="() => model.Sku" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="name">Назва</label>
+            <InputText id="name" class="form-control" @bind-Value="model.Name" />
+            <ValidationMessage For="() => model.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="unit">Одиниця виміру</label>
+            <InputText id="unit" class="form-control" @bind-Value="model.Unit" />
+            <ValidationMessage For="() => model.Unit" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="quantity">Кількість</label>
+            <InputNumber id="quantity" class="form-control" @bind-Value="model.Quantity" />
+            <ValidationMessage For="() => model.Quantity" />
+        </div>
+
+        <button class="btn btn-primary" type="submit" disabled="@saving">Зберегти</button>
+        <a class="btn btn-link" href="/products">Скасувати</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private ProductModel model = new();
+    private EditContext? editContext;
+    private ValidationMessageStore? serverErrors;
+    private string? loadError;
+    private string? formError;
+    private bool saving;
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loadError = null;
+        formError = null;
+        editContext = null;
+
+        if (IsNew)
+        {
+            model = new ProductModel();
+        }
+        else
+        {
+            try
+            {
+                var found = await Api.FindAsync(Id!);
+                if (found is null)
+                {
+                    loadError = "Запис не знайдено — можливо, його вже видалили.";
+                    return;
+                }
+
+                model = found;
+            }
+            catch (HttpRequestException ex)
+            {
+                loadError = ProductsApiClient.Describe(ex);
+                return;
+            }
+        }
+
+        var context = new EditContext(model);
+        var store = new ValidationMessageStore(context);
+        context.OnValidationRequested += (_, _) => store.Clear();
+        context.OnFieldChanged += (_, e) => store.Clear(e.FieldIdentifier);
+
+        editContext = context;
+        serverErrors = store;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (editContext is null || serverErrors is null)
+            return;
+
+        saving = true;
+        formError = null;
+
+        try
+        {
+            var result = IsNew ? await Api.CreateAsync(model) : await Api.UpdateAsync(model);
+
+            if (result.Ok)
+            {
+                Nav.NavigateTo("/products");
+                return;
+            }
+
+            formError = result.Message;
+
+            if (result.Errors is not null)
+            {
+                foreach (var (field, messages) in result.Errors)
+                {
+                    foreach (var message in messages)
+                    {
+                        if (typeof(ProductModel).GetProperty(field) is not null)
+                            serverErrors.Add(editContext.Field(field), message);
+                        else
+                            formError += $" {field}: {message}";
+                    }
+                }
+
+                editContext.NotifyValidationStateChanged();
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

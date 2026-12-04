@@ -1,0 +1,74 @@
+@page "/products"
+@rendermode InteractiveServer
+@using Microsoft.Extensions.Configuration
+@inject ProductsApiClient Api
+@inject IConfiguration Config
+
+<PageTitle>Товари</PageTitle>
+
+<h1>Товари</h1>
+
+<a class="btn btn-primary mb-3" href="/products/new">Додати</a>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+else if (items is null)
+{
+    <p><em>Завантаження…</em></p>
+}
+else if (items.Count == 0)
+{
+    <p>Записів ще немає.</p>
+}
+else
+{
+    <p class="text-muted">Усього: @total. Рядки із залишком менше @threshold підсвічені.</p>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Артикул</th>
+                <th>Назва</th>
+                <th>Кількість</th>
+                <th>Од.</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in items)
+            {
+                <tr class="@(item.Quantity < threshold ? "table-warning" : null)">
+                    <td>@item.Sku</td>
+                    <td>@item.Name</td>
+                    <td>@item.Quantity</td>
+                    <td>@item.Unit</td>
+                    <td><a href="@($"/products/{item.Id}")">Редагувати</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProductModel>? items;
+    private int total;
+    private int threshold = 5;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        threshold = Config.GetValue<int?>("Ui:LowStockThreshold") ?? 5;
+
+        try
+        {
+            var result = await Api.ListAsync();
+            items = result.Items;
+            total = result.Total;
+        }
+        catch (HttpRequestException ex)
+        {
+            error = ProductsApiClient.Describe(ex);
+        }
+    }
+}

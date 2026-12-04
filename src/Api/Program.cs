@@ -27,12 +27,18 @@ if (!Path.IsPathRooted(connection.DataSource))
     connection.DataSource = fullPath;
 }
 
+var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
+
 builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IValidator<SaveProductRequest>, SaveProductRequestValidator>();
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection.ConnectionString));
 builder.Services.AddScoped<ICatalogStore, EfCatalogStore>();
+builder.Services.AddCors(o => o.AddPolicy("web", p => p
+    .WithOrigins(webOrigin)
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 
 var app = builder.Build();
 
@@ -44,6 +50,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors("web");
 
 if (app.Environment.IsDevelopment())
 {

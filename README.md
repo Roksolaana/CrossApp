@@ -18,6 +18,7 @@
 - [Лабораторна 9: шляхи, конфігурація, secrets](#лабораторна-9-шляхи-конфігурація-secrets)
 - [Лабораторна 10: Minimal API, CRUD, валідація, OpenAPI (Scalar)](#лабораторна-10-minimal-api-crud-валідація-openapi-scalar)
 - [Лабораторна 11: EF Core, SQLite, міграції](#лабораторна-11-ef-core-sqlite-міграції)
+- [Лабораторна 12: Blazor-клієнт до Api](#лабораторна-12-blazor-клієнт-до-api)
 
 ## Запуск
 
@@ -1157,3 +1158,41 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 - Дублікат артикула або id дає `409` через `DomainException` і `DomainExceptionHandler`.
 - Тести працюють із тимчасовою БД (`ApiFactory`).
 - Відмінність від лаб. 10: сховище в пам'яті було Singleton, а `EfCatalogStore` зареєстровано як Scoped, бо `DbContext` не потокобезпечний і має жити один запит. `lock` більше не потрібен: за паралельний доступ відповідає база.
+## Лабораторна 12: Blazor-клієнт до Api
+
+### Режим Blazor і де виконується код
+
+`src/Web` це Blazor Web App (.NET 10) у режимі **Interactive Server**: кожна сторінка має директиву `@rendermode InteractiveServer`. C#-код компонентів виконується на сервері Web, а браузер отримує оновлення інтерфейсу через з'єднання SignalR. Запити до Api виконує `HttpClient` на сервері Web (між серверами), тому браузерний механізм CORS до них не застосовується. Web не посилається на Infrastructure, не містить рядка підключення до бази і працює лише з HTTP-контрактом Api.
+
+### Запуск (два процеси)
+
+```bash
+# термінал 1
+dotnet run --project src/Api --urls http://localhost:5080
+# термінал 2
+dotnet run --project src/Web --urls http://localhost:5090
+```
+
+Api: `http://localhost:5080` (Scalar: `/scalar/v1`), Web: `http://localhost:5090/products`.
+
+### Конфігурація
+
+| Проєкт | Ключ | Значення за замовчуванням |
+|---|---|---|
+| Web | `Api:BaseUrl` | `http://localhost:5080` |
+| Web | `Ui:LowStockThreshold` | `5` |
+| Api | `Cors:WebOrigin` | `http://localhost:5090` |
+
+Змінити значення можна змінною середовища, наприклад `Api__BaseUrl`.
+
+### CORS
+
+Api має політику CORS `web` з дозволеним origin із `Cors:WebOrigin`. Для Interactive Server вона не потрібна, бо запит до Api робить сервер Web. Вона потрібна, щоб той самий Api можна було викликати з браузера (наприклад, Blazor WebAssembly) з іншого origin.
+
+### Структура src/Web
+
+- `Contracts/ProductModel.cs`: модель форми, `ApiResult`, відповіді 400 і 409, `PagedResponse<T>`;
+- `Services/ProductsApiClient.cs`: типізований клієнт Api;
+- `Components/Pages/Products.razor`: список;
+- `Components/Pages/ProductEdit.razor`: створення (`/products/new`) і редагування (`/products/{id}`).
+
