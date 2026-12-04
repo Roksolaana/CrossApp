@@ -10,6 +10,8 @@ namespace Api.Endpoints;
 
 public static class ProductEndpoints
 {
+    private static readonly string[] SortFields = ["sku", "name", "quantity"];
+
     public static void MapProducts(this WebApplication app)
     {
         var group = app.MapGroup("/api/products").WithTags("Products");
@@ -30,16 +32,19 @@ public static class ProductEndpoints
     }
 
     private static Results<Ok<PagedResult<ProductDto>>, ValidationProblem> List(
-        ICatalogStore store, int? page, int? pageSize, string? search)
+        ICatalogStore store, int? page, int? pageSize, string? search, string? sort, bool? desc)
     {
         var currentPage = page ?? 1;
         var size = pageSize ?? 20;
+        var field = (sort ?? "sku").Trim().ToLowerInvariant();
 
         var errors = new Dictionary<string, string[]>();
         if (currentPage < 1)
             errors["page"] = ["Номер сторінки має бути не менше 1."];
         if (size is < 1 or > 100)
             errors["pageSize"] = ["Розмір сторінки має бути від 1 до 100."];
+        if (!SortFields.Contains(field))
+            errors["sort"] = ["Сортувати можна за sku, name або quantity."];
         if (errors.Count > 0)
             return TypedResults.ValidationProblem(errors);
 
@@ -53,7 +58,7 @@ public static class ProductEndpoints
                 p.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
         }
 
-        var ordered = query.OrderBy(p => p.Sku, StringComparer.Ordinal).ToList();
+        var ordered = Sort(query, field, desc ?? false).ToList();
         var offset = (long)(currentPage - 1) * size;
 
         var items = offset >= ordered.Count
@@ -62,6 +67,25 @@ public static class ProductEndpoints
 
         return TypedResults.Ok(new PagedResult<ProductDto>(items, ordered.Count));
     }
+
+    private static IEnumerable<Product> Sort(IEnumerable<Product> source, string field, bool descending) =>
+        (field, descending) switch
+        {
+            ("name", false) => source
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(p => p.Sku, StringComparer.Ordinal),
+            ("name", true) => source
+                .OrderByDescending(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(p => p.Sku, StringComparer.Ordinal),
+            ("quantity", false) => source
+                .OrderBy(p => p.Quantity)
+                .ThenBy(p => p.Sku, StringComparer.Ordinal),
+            ("quantity", true) => source
+                .OrderByDescending(p => p.Quantity)
+                .ThenBy(p => p.Sku, StringComparer.Ordinal),
+            (_, true) => source.OrderByDescending(p => p.Sku, StringComparer.Ordinal),
+            _ => source.OrderBy(p => p.Sku, StringComparer.Ordinal)
+        };
 
     private static Results<Ok<List<LowStockDto>>, ValidationProblem> LowStock(
         ICatalogStore store, int? threshold)

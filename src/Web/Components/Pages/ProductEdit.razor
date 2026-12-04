@@ -1,6 +1,7 @@
 @page "/products/new"
 @page "/products/{Id}"
 @rendermode InteractiveServer
+@implements IDisposable
 @inject ProductsApiClient Api
 @inject NavigationManager Nav
 
@@ -65,11 +66,17 @@ else
     private string? loadError;
     private string? formError;
     private bool saving;
+    private CancellationTokenSource? loadCts;
 
     private bool IsNew => string.IsNullOrEmpty(Id);
 
     protected override async Task OnParametersSetAsync()
     {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = new CancellationTokenSource();
+        var token = loadCts.Token;
+
         loadError = null;
         formError = null;
         editContext = null;
@@ -82,14 +89,18 @@ else
         {
             try
             {
-                var found = await Api.FindAsync(Id!);
+                var found = await Api.FindAsync(Id!, token);
                 if (found is null)
                 {
                     loadError = "Запис не знайдено — можливо, його вже видалили.";
                     return;
                 }
 
-                model = found;
+                model = ProductModel.From(found);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
             }
             catch (HttpRequestException ex)
             {
@@ -147,5 +158,11 @@ else
         {
             saving = false;
         }
+    }
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
     }
 }

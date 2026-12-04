@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Api.Contracts;
 
 namespace Web.Contracts;
 
@@ -17,6 +18,17 @@ public sealed class ProductModel
 
     [Range(0, int.MaxValue, ErrorMessage = "Кількість не може бути від'ємною.")]
     public int Quantity { get; set; }
+
+    public static ProductModel From(ProductDto dto) => new()
+    {
+        Id = dto.Id,
+        Sku = dto.Sku,
+        Name = dto.Name,
+        Unit = dto.Unit,
+        Quantity = dto.Quantity
+    };
+
+    public SaveProductRequest ToRequest() => new(Sku, Name, Unit, Quantity);
 }
 
 public sealed record ApiResult(
@@ -27,5 +39,3 @@ public sealed record ApiResult(
 public sealed record ValidationProblemResponse(string? Title, Dictionary<string, string[]>? Errors);
 
 public sealed record ProblemResponse(string? Title, string? Detail);
-
-public sealed record PagedResponse<T>(List<T> Items, int Total);

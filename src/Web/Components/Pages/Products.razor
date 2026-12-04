@@ -1,14 +1,41 @@
 @page "/products"
 @rendermode InteractiveServer
-@using Microsoft.Extensions.Configuration
+@implements IDisposable
 @inject ProductsApiClient Api
 @inject IConfiguration Config
+@inject ILogger<Products> Logger
 
 <PageTitle>Товари</PageTitle>
 
 <h1>Товари</h1>
 
 <a class="btn btn-primary mb-3" href="/products/new">Додати</a>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-5">
+        <input class="form-control" placeholder="Пошук за артикулом або назвою"
+               @bind="search" @bind:event="oninput" @bind:after="LoadAsync" />
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" @bind="sort" @bind:after="LoadAsync">
+            <option value="sku">За артикулом</option>
+            <option value="name">За назвою</option>
+            <option value="quantity">За кількістю</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-center">
+        <div class="form-check">
+            <input id="desc" class="form-check-input" type="checkbox"
+                   @bind="desc" @bind:after="LoadAsync" />
+            <label class="form-check-label" for="desc">За спаданням</label>
+        </div>
+    </div>
+</div>
+
+@if (notice is not null)
+{
+    <div class="alert alert-warning">@notice</div>
+}
 
 @if (error is not null)
 {
@@ -20,7 +47,7 @@ else if (items is null)
 }
 else if (items.Count == 0)
 {
-    <p>Записів ще немає.</p>
+    <p>@(string.IsNullOrWhiteSpace(search) ? "Записів ще немає." : "За запитом нічого не знайдено.")</p>
 }
 else
 {
@@ -43,7 +70,23 @@ else
                     <td>@item.Name</td>
                     <td>@item.Quantity</td>
                     <td>@item.Unit</td>
-                    <td><a href="@($"/products/{item.Id}")">Редагувати</a></td>
+                    <td class="text-nowrap">
+                        <a href="@($"/products/{item.Id}")">Редагувати</a>
+
+                        @if (confirmingId == item.Id)
+                        {
+                            <span class="ms-3">Видалити «@item.Name»?</span>
+                            <button class="btn btn-sm btn-danger ms-2" disabled="@deleting"
+                                    @onclick="() => DeleteAsync(item.Id)">Так</button>
+                            <button class="btn btn-sm btn-secondary ms-1" disabled="@deleting"
+                                    @onclick="() => confirmingId = null">Ні</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-danger ms-3"
+                                    @onclick="() => confirmingId = item.Id">Видалити</button>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>
@@ -51,24 +94,79 @@ else
 }
 
 @code {
-    private List<ProductModel>? items;
+    private IReadOnlyList<ProductDto>? items;
     private int total;
     private int threshold = 5;
     private string? error;
+    private string? notice;
+
+    private string search = "";
+    private string sort = "sku";
+    private bool desc;
+
+    private string? confirmingId;
+    private bool deleting;
+
+    private CancellationTokenSource? loadCts;
 
     protected override async Task OnInitializedAsync()
     {
         threshold = Config.GetValue<int?>("Ui:LowStockThreshold") ?? 5;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = new CancellationTokenSource();
+        var token = loadCts.Token;
 
         try
         {
-            var result = await Api.ListAsync();
+            var result = await Api.ListAsync(search, sort, desc, token);
+
+            if (token.IsCancellationRequested)
+                return;
+
             items = result.Items;
             total = result.Total;
+            error = null;
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.LogInformation("Запит списку скасовано.");
         }
         catch (HttpRequestException ex)
         {
             error = ProductsApiClient.Describe(ex);
         }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        deleting = true;
+        notice = null;
+
+        try
+        {
+            var result = await Api.DeleteAsync(id);
+            confirmingId = null;
+
+            if (!result.Ok)
+                notice = result.Message;
+
+            await LoadAsync();
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
     }
 }
