@@ -15,7 +15,7 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
     [Fact]
     public async Task Invalid_body_returns_400_problem_details_with_errors()
     {
-        var response = await _client.PostAsJsonAsync("/api/products",
+        var response = await _client.PostAsJsonAsync("/api/v1/products",
             new { sku = "", name = "", unit = "", quantity = -1 });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -32,7 +32,7 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
     {
         using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
 
-        var response = await _client.PostAsync("/api/products", content);
+        var response = await _client.PostAsync("/api/v1/products", content);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
@@ -41,7 +41,7 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
     [Fact]
     public async Task Unknown_id_returns_404_problem_details()
     {
-        var response = await _client.GetAsync("/api/products/no-such-id");
+        var response = await _client.GetAsync("/api/v1/products/no-such-id");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);
@@ -55,7 +55,7 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
     [Fact]
     public async Task Delete_unknown_id_returns_404_problem_details()
     {
-        var response = await _client.DeleteAsync("/api/products/no-such-id");
+        var response = await _client.DeleteAsync("/api/v1/products/no-such-id");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(ProblemJson, response.Content.Headers.ContentType?.MediaType);

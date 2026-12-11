@@ -4,39 +4,39 @@
 GET {{host}}/health
 
 ### Список
-GET {{host}}/api/products
+GET {{host}}/api/v1/products
 
 ### Створити
 # @name create
-POST {{host}}/api/products
+POST {{host}}/api/v1/products
 Content-Type: application/json
 
 { "sku": "A-100", "name": "Цемент М400", "unit": "мішок", "quantity": 40 }
 
 ### Прочитати за id
 @id = {{create.response.body.id}}
-GET {{host}}/api/products/{{id}}
+GET {{host}}/api/v1/products/{{id}}
 
 ### Оновити
-PUT {{host}}/api/products/{{id}}
+PUT {{host}}/api/v1/products/{{id}}
 Content-Type: application/json
 
 { "sku": "A-100", "name": "Цемент М500", "unit": "мішок", "quantity": 35 }
 
 ### Оновити з порожньою назвою, очікуємо 400
-PUT {{host}}/api/products/{{id}}
+PUT {{host}}/api/v1/products/{{id}}
 Content-Type: application/json
 
 { "sku": "A-100", "name": "", "unit": "мішок", "quantity": 35 }
 
 ### Видалити
-DELETE {{host}}/api/products/{{id}}
+DELETE {{host}}/api/v1/products/{{id}}
 
 ### Після видалення, очікуємо 404
-GET {{host}}/api/products/{{id}}
+GET {{host}}/api/v1/products/{{id}}
 
 ### Низький залишок
-GET {{host}}/api/products/low-stock?threshold=50
+GET {{host}}/api/v1/products/low-stock?threshold=50
 
 ### Пагінація і пошук
-GET {{host}}/api/products?page=1&pageSize=2&search=цемент
+GET {{host}}/api/v1/products?page=1&pageSize=2&search=цемент

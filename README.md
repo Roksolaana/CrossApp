@@ -1276,3 +1276,14 @@ dotnet build -warnaserror
 ### Видалено
 - `src/Core/EnvironmentInfo.cs`: демонстрація з лаб. 2, яку ніхто не викликав.
 - `Counter.razor`, `Weather.razor`: сторінки шаблону Blazor, відсутні в меню.
+### Додаткові завдання
+
+**Directory.Build.props.** Спільні для всіх проєктів `LangVersion`, `Nullable`, `ImplicitUsings`, аналізатори та `TreatWarningsAsErrors`. У `.csproj` залишилось лише те, що відрізняється між проєктами.
+
+**Тест-вартовий архітектури.** `tests/Core.Tests/ArchitectureTests.cs` через рефлексію перевіряє, що збірка Core не посилається на EF Core, SQLite, ASP.NET Core, Infrastructure, Api чи Web. `tests/Api.Tests/ArchitectureTests.cs` перевіряє, що Infrastructure залежить від Core, але не від Api чи ASP.NET Core.
+
+**Версіонування маршрутів.** Усі маршрути мають префікс `/api/v1/products`. Контракт v1 не змінюється несумісно: нові поля можна лише додавати. Якщо знадобиться несумісна зміна (перейменування чи видалення поля, інший формат), з'явиться група `/api/v2/...` з новими DTO, а v1 працюватиме паралельно, доки клієнти не перейдуть, після чого її буде видалено.
+
+```bash
+curl -s http://localhost:5080/api/v1/products
+```
