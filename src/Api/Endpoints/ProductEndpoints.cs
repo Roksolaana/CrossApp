@@ -18,7 +18,9 @@ public static class ProductEndpoints
 
         group.MapGet("/", List);
         group.MapGet("/low-stock", LowStock);
-        group.MapGet("/{id}", GetById);
+
+        group.MapGet("/{id}", GetById)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/", Create)
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>()
@@ -26,10 +28,18 @@ public static class ProductEndpoints
 
         group.MapPut("/{id}", Replace)
             .AddEndpointFilter<ValidationFilter<SaveProductRequest>>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapDelete("/{id}", Delete);
+        group.MapDelete("/{id}", Delete)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
+
+    private static ProblemHttpResult ItemNotFound(string id) =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status404NotFound,
+            title: "Товар не знайдено",
+            detail: $"Id {id}");
 
     private static Results<Ok<PagedResult<ProductDto>>, ValidationProblem> List(
         ICatalogStore store, int? page, int? pageSize, string? search, string? sort, bool? desc)
@@ -105,10 +115,10 @@ public static class ProductEndpoints
         return TypedResults.Ok(result);
     }
 
-    private static Results<Ok<ProductDto>, NotFound> GetById(string id, ICatalogStore store) =>
+    private static Results<Ok<ProductDto>, ProblemHttpResult> GetById(string id, ICatalogStore store) =>
         store.GetById(id) is { } found
             ? TypedResults.Ok(found.ToContract())
-            : TypedResults.NotFound();
+            : ItemNotFound(id);
 
     private static Results<Created<ProductDto>, ValidationProblem> Create(
         SaveProductRequest request, ICatalogStore store)
@@ -130,11 +140,11 @@ public static class ProductEndpoints
         }
     }
 
-    private static Results<Ok<ProductDto>, NotFound, ValidationProblem> Replace(
+    private static Results<Ok<ProductDto>, ProblemHttpResult, ValidationProblem> Replace(
         string id, SaveProductRequest request, ICatalogStore store)
     {
         if (store.GetById(id) is null)
-            return TypedResults.NotFound();
+            return ItemNotFound(id);
 
         try
         {
@@ -151,6 +161,6 @@ public static class ProductEndpoints
         }
     }
 
-    private static Results<NoContent, NotFound> Delete(string id, ICatalogStore store) =>
-        store.Remove(id) ? TypedResults.NoContent() : TypedResults.NotFound();
+    private static Results<NoContent, ProblemHttpResult> Delete(string id, ICatalogStore store) =>
+        store.Remove(id) ? TypedResults.NoContent() : ItemNotFound(id);
 }

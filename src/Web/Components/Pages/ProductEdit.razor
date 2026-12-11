@@ -1,5 +1,6 @@
 @page "/products/new"
 @page "/products/{Id}"
+@using System.Reflection
 @rendermode InteractiveServer
 @implements IDisposable
 @inject ProductsApiClient Api
@@ -144,8 +145,11 @@ else
                 {
                     foreach (var message in messages)
                     {
-                        if (typeof(ProductModel).GetProperty(field) is not null)
-                            serverErrors.Add(editContext.Field(field), message);
+                        var property = typeof(ProductModel).GetProperty(field,
+                            BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+
+                        if (property is not null)
+                            serverErrors.Add(editContext.Field(property.Name), message);
                         else
                             formError += $" {field}: {message}";
                     }
