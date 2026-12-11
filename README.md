@@ -1251,3 +1251,28 @@ Api має політику CORS `web` з дозволеним origin із `Cors
 ### Тести
 
 `dotnet test` виконує 24 тести (21 раніше + 3 на сортування). У `tests/Api.Tests/AssemblyInfo.cs` вимкнено паралельний запуск тестових класів: `ApiFactory` передає шлях до тимчасової БД через змінну середовища, яка одна на весь процес, і два класи одночасно вказували б на одну базу.
+
+## Лабораторна 13: рефакторинг за шарами, контракти API, .editorconfig
+
+### Шари
+Схема залежностей наведена в розділі [Архітектура](#архітектура). `dotnet list src/Core/Core.csproj package` показує, що в Core немає пакетів EF Core і ASP.NET Core.
+
+### Формат помилок
+Усі помилки Api повертаються у форматі ProblemDetails (RFC 9457), `Content-Type: application/problem+json`:
+- 400: помилки валідації, словник `errors` за полями;
+- 404: неіснуючий id, `title` і `detail`;
+- 409: порушення доменного правила (`DomainException` → `DomainExceptionHandler`).
+
+Назви полів JSON задано явно в camelCase (`JsonNamingPolicy.CamelCase`).
+
+### Стиль коду
+`.editorconfig` задає форматування для всього репозиторію, `.gitattributes` фіксує кінці рядків LF, `Directory.Build.props` вмикає аналізатори (`latest-recommended`) для всіх проєктів.
+
+```bash
+dotnet format --verify-no-changes
+dotnet build -warnaserror
+```
+
+### Видалено
+- `src/Core/EnvironmentInfo.cs`: демонстрація з лаб. 2, яку ніхто не викликав.
+- `Counter.razor`, `Weather.razor`: сторінки шаблону Blazor, відсутні в меню.
