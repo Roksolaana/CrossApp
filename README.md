@@ -20,6 +20,30 @@
 - [Лабораторна 11: EF Core, SQLite, міграції](#лабораторна-11-ef-core-sqlite-міграції)
 - [Лабораторна 12: Blazor-клієнт до Api](#лабораторна-12-blazor-клієнт-до-api)
 
+## Архітектура
+
+Залежності спрямовані всередину, до `Core`. Внутрішні шари не знають про HTTP, SQL, EF Core чи Blazor.
+
+```
+Core            -> нічого з наших проєктів, без пакетів EF Core і ASP.NET Core
+Contracts       -> нічого (лише DTO, які описують JSON між Api і Web)
+Infrastructure  -> Core
+Api             -> Core, Infrastructure, Contracts
+Cli             -> Core
+Web             -> Contracts (лише HTTP-контракт Api, без доступу до БД)
+Core.Tests      -> Core
+Api.Tests       -> Api
+```
+
+Інверсія залежностей: `Core` оголошує інтерфейс `ICatalogStore` (`src/Core/Abstractions/ICatalogStore.cs`), `Infrastructure` реалізує його класом `EfCatalogStore`, а `Api` поєднує їх у DI-контейнері рядком `builder.Services.AddScoped<ICatalogStore, EfCatalogStore>()` у `src/Api/Program.cs`. Щоб замінити SQLite на іншу БД, потрібно змінити лише `Infrastructure` і конфігурацію, а `Core` залишиться без змін.
+
+Міграції:
+
+```bash
+dotnet ef migrations add <Name> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+
 ## Запуск
 
 ```bash
