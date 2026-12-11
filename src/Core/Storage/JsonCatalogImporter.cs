@@ -1,8 +1,8 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Dto;
-using System.Runtime.CompilerServices;
 
 namespace Core.Storage;
 
@@ -49,9 +49,9 @@ public sealed class JsonCatalogImporter : ICatalogImporter
 
         return result;
     }
-        public async IAsyncEnumerable<Product> LoadStreamAsync(
-        string path,
-        [EnumeratorCancellation] CancellationToken ct = default)
+    public async IAsyncEnumerable<Product> LoadStreamAsync(
+    string path,
+    [EnumeratorCancellation] CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 

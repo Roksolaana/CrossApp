@@ -27,9 +27,9 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
         return product;
     }
 
-        public async Task<int> ImportAsync(
-        ICatalogImporter importer, string path,
-        CancellationToken ct = default, IProgress<int>? progress = null)
+    public async Task<int> ImportAsync(
+    ICatalogImporter importer, string path,
+    CancellationToken ct = default, IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(importer);
         ct.ThrowIfCancellationRequested();
@@ -84,9 +84,9 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
         return imported;
     }
 
-        public async Task<int> ImportWithTimeoutAsync(
-        ICatalogImporter importer, string path, TimeSpan timeout,
-        CancellationToken userToken = default, IProgress<int>? progress = null)
+    public async Task<int> ImportWithTimeoutAsync(
+    ICatalogImporter importer, string path, TimeSpan timeout,
+    CancellationToken userToken = default, IProgress<int>? progress = null)
     {
         using var timeoutCts = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
@@ -103,7 +103,7 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
                 $"Імпорт перевищив ліміт часу {timeout.TotalMilliseconds:0} мс.");
         }
     }
-    
+
     public void Receive(string id, int quantity)
     {
         var product = _store.GetById(id)

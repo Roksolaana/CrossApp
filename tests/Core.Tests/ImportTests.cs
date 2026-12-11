@@ -1,6 +1,6 @@
+using Core.Events;
 using Core.Services;
 using Core.Storage;
-using Core.Events;
 
 namespace Core.Tests;
 
