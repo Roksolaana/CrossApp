@@ -1,6 +1,6 @@
+using Core.Events;
 using Core.Services;
 using Core.Storage;
-using Core.Events;
 
 namespace Core.Tests;
 
@@ -14,7 +14,7 @@ public class ImportTests
         var service = new CatalogService(new InMemoryCatalogStore());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.ImportAsync(new JsonCatalogImporter(), "any.json", cts.Token));
+            () => service.ImportAsync(new JsonCatalogImporter(), "any.json", ct: cts.Token));
     }
 
     [Fact]   // 6) некоректний запис -> DomainException; тимчасовий файл

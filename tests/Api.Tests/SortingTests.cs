@@ -15,7 +15,7 @@ public sealed class SortingTests(ApiFactory factory)
 
         for (var i = 0; i < rows.Length; i++)
         {
-            await _client.PostAsJsonAsync("/api/products", new
+            await _client.PostAsJsonAsync("/api/v1/products", new
             {
                 sku = $"{tag}-{i}",
                 name = $"Item {tag} {rows[i].Suffix}",
@@ -33,7 +33,7 @@ public sealed class SortingTests(ApiFactory factory)
         var tag = await SeedAsync(("A", 20), ("B", 30), ("C", 10));
 
         var page = await _client.GetFromJsonAsync<PagedResult<ProductDto>>(
-            $"/api/products?search={tag}&sort=quantity&desc=true");
+            $"/api/v1/products?search={tag}&sort=quantity&desc=true");
 
         Assert.NotNull(page);
         Assert.Equal([30, 20, 10], page.Items.Select(p => p.Quantity).ToArray());
@@ -45,7 +45,7 @@ public sealed class SortingTests(ApiFactory factory)
         var tag = await SeedAsync(("B", 1), ("C", 2), ("A", 3));
 
         var page = await _client.GetFromJsonAsync<PagedResult<ProductDto>>(
-            $"/api/products?search={tag}&sort=name");
+            $"/api/v1/products?search={tag}&sort=name");
 
         Assert.NotNull(page);
         Assert.Equal([$"Item {tag} A", $"Item {tag} B", $"Item {tag} C"],
@@ -55,7 +55,7 @@ public sealed class SortingTests(ApiFactory factory)
     [Fact]
     public async Task List_with_unknown_sort_field_returns_400()
     {
-        var response = await _client.GetAsync("/api/products?sort=color");
+        var response = await _client.GetAsync("/api/v1/products?sort=color");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

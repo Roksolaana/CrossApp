@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Api.Contracts;
 using Web.Contracts;
 
@@ -16,7 +15,7 @@ public sealed class ProductsApiClient(HttpClient http)
     public async Task<PagedResult<ProductDto>> ListAsync(
         string? search = null, string sort = "sku", bool desc = false, CancellationToken ct = default)
     {
-        var url = $"api/products?pageSize=100&sort={Uri.EscapeDataString(sort)}&desc={(desc ? "true" : "false")}";
+        var url = $"api/v1/products?pageSize=100&sort={Uri.EscapeDataString(sort)}&desc={(desc ? "true" : "false")}";
 
         if (!string.IsNullOrWhiteSpace(search))
             url += $"&search={Uri.EscapeDataString(search.Trim())}";
@@ -27,7 +26,7 @@ public sealed class ProductsApiClient(HttpClient http)
 
     public async Task<ProductDto?> FindAsync(string id, CancellationToken ct = default)
     {
-        using var response = await http.GetAsync($"api/products/{Uri.EscapeDataString(id)}", ct);
+        using var response = await http.GetAsync($"api/v1/products/{Uri.EscapeDataString(id)}", ct);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
@@ -37,16 +36,16 @@ public sealed class ProductsApiClient(HttpClient http)
     }
 
     public Task<ApiResult> CreateAsync(ProductModel m) =>
-        SendAsync(HttpMethod.Post, "api/products", m);
+        SendAsync(HttpMethod.Post, "api/v1/products", m);
 
     public Task<ApiResult> UpdateAsync(ProductModel m) =>
-        SendAsync(HttpMethod.Put, $"api/products/{Uri.EscapeDataString(m.Id)}", m);
+        SendAsync(HttpMethod.Put, $"api/v1/products/{Uri.EscapeDataString(m.Id)}", m);
 
     public async Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default)
     {
         try
         {
-            using var response = await http.DeleteAsync($"api/products/{Uri.EscapeDataString(id)}", ct);
+            using var response = await http.DeleteAsync($"api/v1/products/{Uri.EscapeDataString(id)}", ct);
 
             if (response.IsSuccessStatusCode)
                 return new ApiResult(true);

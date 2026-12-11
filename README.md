@@ -20,6 +20,30 @@
 - [Лабораторна 11: EF Core, SQLite, міграції](#лабораторна-11-ef-core-sqlite-міграції)
 - [Лабораторна 12: Blazor-клієнт до Api](#лабораторна-12-blazor-клієнт-до-api)
 
+## Архітектура
+
+Залежності спрямовані всередину, до `Core`. Внутрішні шари не знають про HTTP, SQL, EF Core чи Blazor.
+
+```
+Core            -> нічого з наших проєктів, без пакетів EF Core і ASP.NET Core
+Contracts       -> нічого (лише DTO, які описують JSON між Api і Web)
+Infrastructure  -> Core
+Api             -> Core, Infrastructure, Contracts
+Cli             -> Core
+Web             -> Contracts (лише HTTP-контракт Api, без доступу до БД)
+Core.Tests      -> Core
+Api.Tests       -> Api
+```
+
+Інверсія залежностей: `Core` оголошує інтерфейс `ICatalogStore` (`src/Core/Abstractions/ICatalogStore.cs`), `Infrastructure` реалізує його класом `EfCatalogStore`, а `Api` поєднує їх у DI-контейнері рядком `builder.Services.AddScoped<ICatalogStore, EfCatalogStore>()` у `src/Api/Program.cs`. Щоб замінити SQLite на іншу БД, потрібно змінити лише `Infrastructure` і конфігурацію, а `Core` залишиться без змін.
+
+Міграції:
+
+```bash
+dotnet ef migrations add <Name> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+
 ## Запуск
 
 ```bash
@@ -1227,3 +1251,39 @@ Api має політику CORS `web` з дозволеним origin із `Cors
 ### Тести
 
 `dotnet test` виконує 24 тести (21 раніше + 3 на сортування). У `tests/Api.Tests/AssemblyInfo.cs` вимкнено паралельний запуск тестових класів: `ApiFactory` передає шлях до тимчасової БД через змінну середовища, яка одна на весь процес, і два класи одночасно вказували б на одну базу.
+
+## Лабораторна 13: рефакторинг за шарами, контракти API, .editorconfig
+
+### Шари
+Схема залежностей наведена в розділі [Архітектура](#архітектура). `dotnet list src/Core/Core.csproj package` показує, що в Core немає пакетів EF Core і ASP.NET Core.
+
+### Формат помилок
+Усі помилки Api повертаються у форматі ProblemDetails (RFC 9457), `Content-Type: application/problem+json`:
+- 400: помилки валідації, словник `errors` за полями;
+- 404: неіснуючий id, `title` і `detail`;
+- 409: порушення доменного правила (`DomainException` → `DomainExceptionHandler`).
+
+Назви полів JSON задано явно в camelCase (`JsonNamingPolicy.CamelCase`).
+
+### Стиль коду
+`.editorconfig` задає форматування для всього репозиторію, `.gitattributes` фіксує кінці рядків LF, `Directory.Build.props` вмикає аналізатори (`latest-recommended`) для всіх проєктів.
+
+```bash
+dotnet format --verify-no-changes
+dotnet build -warnaserror
+```
+
+### Видалено
+- `src/Core/EnvironmentInfo.cs`: демонстрація з лаб. 2, яку ніхто не викликав.
+- `Counter.razor`, `Weather.razor`: сторінки шаблону Blazor, відсутні в меню.
+### Додаткові завдання
+
+**Directory.Build.props.** Спільні для всіх проєктів `LangVersion`, `Nullable`, `ImplicitUsings`, аналізатори та `TreatWarningsAsErrors`. У `.csproj` залишилось лише те, що відрізняється між проєктами.
+
+**Тест-вартовий архітектури.** `tests/Core.Tests/ArchitectureTests.cs` через рефлексію перевіряє, що збірка Core не посилається на EF Core, SQLite, ASP.NET Core, Infrastructure, Api чи Web. `tests/Api.Tests/ArchitectureTests.cs` перевіряє, що Infrastructure залежить від Core, але не від Api чи ASP.NET Core.
+
+**Версіонування маршрутів.** Усі маршрути мають префікс `/api/v1/products`. Контракт v1 не змінюється несумісно: нові поля можна лише додавати. Якщо знадобиться несумісна зміна (перейменування чи видалення поля, інший формат), з'явиться група `/api/v2/...` з новими DTO, а v1 працюватиме паралельно, доки клієнти не перейдуть, після чого її буде видалено.
+
+```bash
+curl -s http://localhost:5080/api/v1/products
+```

@@ -31,7 +31,7 @@ public class ProgressTests
             var values = new List<int>();
 
             await service.ImportAsync(
-                new JsonCatalogImporter(), path, CancellationToken.None,
+                new JsonCatalogImporter(), path,
                 new SyncProgress<int>(values.Add));
 
             Assert.Equal(new[] { 25, 50, 75, 100 }, values);
@@ -55,7 +55,7 @@ public class ProgressTests
 
             var values = new List<int>();
             var added = await service.ImportAsync(
-                new JsonCatalogImporter(), path, CancellationToken.None,
+                new JsonCatalogImporter(), path,
                 new SyncProgress<int>(values.Add));
 
             Assert.Equal(0, added);

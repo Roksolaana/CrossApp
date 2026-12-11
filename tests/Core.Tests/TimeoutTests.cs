@@ -40,7 +40,7 @@ public class TimeoutTests
 
         var ex = await Record.ExceptionAsync(() =>
             service.ImportWithTimeoutAsync(
-                new NeverEndingImporter(), "any.json", TimeSpan.FromSeconds(30), userCts.Token));
+                new NeverEndingImporter(), "any.json", TimeSpan.FromSeconds(30), userToken: userCts.Token));
 
         Assert.IsAssignableFrom<OperationCanceledException>(ex);
         Assert.IsNotType<TimeoutException>(ex);

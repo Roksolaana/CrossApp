@@ -45,15 +45,15 @@ public static class MixedImporter
 
         return parts switch
         {
-            ["P", var id, var sku, var name, var unit, var qty] when int.TryParse(qty, out int q) 
+            ["P", var id, var sku, var name, var unit, var qty] when int.TryParse(qty, out int q)
                 => new ParseProductOk(new ProductDto(id, sku, name, unit, q)),
-                
-            ["W", var id, var name, var city] 
+
+            ["W", var id, var name, var city]
                 => new ParseWarehouseOk(new WarehouseDto(id, name, city)),
-                
-            ["P", ..] or ["W", ..] 
+
+            ["P", ..] or ["W", ..]
                 => new ParseFailed("невірна кількість колонок для цього типу"),
-                
+
             _ => new ParseFailed($"невідомий префікс типу '{parts.FirstOrDefault()}'")
         };
     }

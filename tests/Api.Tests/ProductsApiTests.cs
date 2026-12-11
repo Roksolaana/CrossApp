@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Api.Contracts;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Api.Tests;
 
@@ -17,12 +16,12 @@ public sealed class ProductsApiTests(ApiFactory factory)
     [Fact]
     public async Task Post_returns_201_and_location_leads_to_the_created_product()
     {
-        var post = await _client.PostAsJsonAsync("/api/products", NewProduct("T-100"));
+        var post = await _client.PostAsJsonAsync("/api/v1/products", NewProduct("T-100"));
 
         Assert.Equal(HttpStatusCode.Created, post.StatusCode);
         var location = post.Headers.Location;
         Assert.NotNull(location);
-        Assert.StartsWith("/api/products/", location.OriginalString);
+        Assert.StartsWith("/api/v1/products/", location.OriginalString);
 
         var get = await _client.GetAsync(location);
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
@@ -36,7 +35,7 @@ public sealed class ProductsApiTests(ApiFactory factory)
     [Fact]
     public async Task Post_with_invalid_body_returns_400_with_field_errors()
     {
-        var response = await _client.PostAsJsonAsync("/api/products",
+        var response = await _client.PostAsJsonAsync("/api/v1/products",
             new { sku = "", name = "X", unit = "", quantity = -1 });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -52,7 +51,7 @@ public sealed class ProductsApiTests(ApiFactory factory)
     [Fact]
     public async Task Get_unknown_id_returns_404()
     {
-        var response = await _client.GetAsync("/api/products/no-such-id");
+        var response = await _client.GetAsync("/api/v1/products/no-such-id");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -60,7 +59,7 @@ public sealed class ProductsApiTests(ApiFactory factory)
     [Fact]
     public async Task Delete_then_get_returns_404()
     {
-        var post = await _client.PostAsJsonAsync("/api/products", NewProduct("T-200"));
+        var post = await _client.PostAsJsonAsync("/api/v1/products", NewProduct("T-200"));
         var location = post.Headers.Location;
         Assert.NotNull(location);
 
@@ -77,12 +76,12 @@ public sealed class ProductsApiTests(ApiFactory factory)
         var tag = Guid.NewGuid().ToString("N")[..8];
 
         for (var i = 1; i <= 3; i++)
-            await _client.PostAsJsonAsync("/api/products", NewProduct($"PG-{i}", $"Item {tag} {i}"));
+            await _client.PostAsJsonAsync("/api/v1/products", NewProduct($"PG-{i}", $"Item {tag} {i}"));
 
         var page1 = await _client.GetFromJsonAsync<PagedResult<ProductDto>>(
-            $"/api/products?search={tag}&page=1&pageSize=2");
+            $"/api/v1/products?search={tag}&page=1&pageSize=2");
         var page2 = await _client.GetFromJsonAsync<PagedResult<ProductDto>>(
-            $"/api/products?search={tag}&page=2&pageSize=2");
+            $"/api/v1/products?search={tag}&page=2&pageSize=2");
 
         Assert.NotNull(page1);
         Assert.NotNull(page2);
@@ -95,10 +94,10 @@ public sealed class ProductsApiTests(ApiFactory factory)
     {
         var sku = $"D-{Guid.NewGuid():N}"[..10];
 
-        var first = await _client.PostAsJsonAsync("/api/products", NewProduct(sku));
+        var first = await _client.PostAsJsonAsync("/api/v1/products", NewProduct(sku));
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
 
-        var second = await _client.PostAsJsonAsync("/api/products", NewProduct(sku));
+        var second = await _client.PostAsJsonAsync("/api/v1/products", NewProduct(sku));
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }
 }

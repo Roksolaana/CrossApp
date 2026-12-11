@@ -27,9 +27,9 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
         return product;
     }
 
-        public async Task<int> ImportAsync(
+    public async Task<int> ImportAsync(
         ICatalogImporter importer, string path,
-        CancellationToken ct = default, IProgress<int>? progress = null)
+        IProgress<int>? progress = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(importer);
         ct.ThrowIfCancellationRequested();
@@ -69,7 +69,7 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
         ArgumentNullException.ThrowIfNull(importer);
 
         var imported = 0;
-        await foreach (var item in importer.LoadStreamAsync(path).WithCancellation(ct))
+        await foreach (var item in importer.LoadStreamAsync(path, ct).WithCancellation(ct))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -84,9 +84,9 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
         return imported;
     }
 
-        public async Task<int> ImportWithTimeoutAsync(
+    public async Task<int> ImportWithTimeoutAsync(
         ICatalogImporter importer, string path, TimeSpan timeout,
-        CancellationToken userToken = default, IProgress<int>? progress = null)
+        IProgress<int>? progress = null, CancellationToken userToken = default)
     {
         using var timeoutCts = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
@@ -94,7 +94,7 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
 
         try
         {
-            return await ImportAsync(importer, path, linked.Token, progress);
+            return await ImportAsync(importer, path, progress, linked.Token);
         }
         catch (OperationCanceledException)
             when (timeoutCts.IsCancellationRequested && !userToken.IsCancellationRequested)
@@ -103,7 +103,7 @@ public sealed class CatalogService(ICatalogStore store, IEnumerable<INotificatio
                 $"Імпорт перевищив ліміт часу {timeout.TotalMilliseconds:0} мс.");
         }
     }
-    
+
     public void Receive(string id, int quantity)
     {
         var product = _store.GetById(id)
