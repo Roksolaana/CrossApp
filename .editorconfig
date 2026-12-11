@@ -28,3 +28,5 @@ generated_code = true
 # Назви тестів пишуться через підкреслення (Post_returns_201...)
 [tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
+# Масиви-літерали в Assert виконуються один раз на тест, кешувати їх немає сенсу
+dotnet_diagnostic.CA1861.severity = none

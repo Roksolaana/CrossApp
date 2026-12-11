@@ -59,7 +59,7 @@ if (args.Contains("export"))
     Console.WriteLine(cfgApiKey is null ? "ApiKey: не заданий" : $"ApiKey: присутній, довжина {cfgApiKey.Length}");
 
     var exportSource = args.SkipWhile(a => a != "export").Skip(1)
-        .FirstOrDefault(a => !a.StartsWith("--"));
+        .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
 
     try
     {
@@ -93,7 +93,7 @@ if (args.Contains("export"))
 if (args.Contains("import"))
 {
     var importArg = args.SkipWhile(a => a != "import").Skip(1)
-        .FirstOrDefault(a => !a.StartsWith("--"));
+        .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
     var importFile = importArg is null ? cfgDataFile : Path.GetFullPath(importArg);
     Console.WriteLine($"Файл даних : {importFile}");
 
@@ -209,7 +209,7 @@ if (args.Contains("--mixed"))
 
 if (args.Contains("--import"))
 {
-    string[] importArgs = args.Except(new[] { "--import" }).ToArray();
+    string[] importArgs = args.Where(a => a != "--import").ToArray();
     string path = importArgs.Length > 0 ? importArgs[0] : Path.Combine("data", "sample.csv");
 
     if (!File.Exists(path))
@@ -333,7 +333,7 @@ if (args.Contains("--sinks"))
 
 if (args.Contains("--import-report"))
 {
-    string[] reportArgs = args.Except(new[] { "--import-report" }).ToArray();
+    string[] reportArgs = args.Where(a => a != "--import-report").ToArray();
     string reportPath = reportArgs.Length > 0 ? reportArgs[0] : Path.Combine("data", "sample.csv");
 
     if (!File.Exists(reportPath))
@@ -367,7 +367,7 @@ if (args.Contains("--import-async"))
     if (impIdx >= 0)
     {
         if (impIdx + 1 < impArgs.Count)
-            int.TryParse(impArgs[impIdx + 1], out impCancelAfterMs);
+            _ = int.TryParse(impArgs[impIdx + 1], out impCancelAfterMs); // не число -> 0, скасування вимкнено
         impArgs.RemoveRange(impIdx, Math.Min(2, impArgs.Count - impIdx));
     }
 
@@ -376,7 +376,7 @@ if (args.Contains("--import-async"))
     if (impTimeoutIdx >= 0)
     {
         if (impTimeoutIdx + 1 < impArgs.Count)
-            int.TryParse(impArgs[impTimeoutIdx + 1], out impTimeoutMs);
+            _ = int.TryParse(impArgs[impTimeoutIdx + 1], out impTimeoutMs); // не число -> 0, ліміт вимкнено
         impArgs.RemoveRange(impTimeoutIdx, Math.Min(2, impArgs.Count - impTimeoutIdx));
     }
 
@@ -410,10 +410,10 @@ if (args.Contains("--import-async"))
         Func<IProgress<int>?, Task<int>> impRun = impProg =>
             impTimeoutMs > 0
                 ? impService.ImportWithTimeoutAsync(
-                    impImporter, impPath, TimeSpan.FromMilliseconds(impTimeoutMs), impCts.Token, impProg)
+                    impImporter, impPath, TimeSpan.FromMilliseconds(impTimeoutMs), impProg, impCts.Token)
                 : impStream
                     ? impService.ImportStreamAsync(impImporter, impPath, impCts.Token)
-                    : impService.ImportAsync(impImporter, impPath, impCts.Token, impProg);
+                    : impService.ImportAsync(impImporter, impPath, impProg, impCts.Token);
 
         int impCount;
         try
@@ -471,12 +471,12 @@ if (args.Contains("--import-async"))
     }
 }
 
-if (args.Any(a => a.StartsWith("report-")))
+if (args.Any(a => a.StartsWith("report-", StringComparison.Ordinal)))
 {
     var reportStore = StoreFactory.Create(args);
     var reportService = new CatalogService(reportStore);
     var reportItems = reportService.All();
-    var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
+    var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "report-top";
 
     switch (command)
     {

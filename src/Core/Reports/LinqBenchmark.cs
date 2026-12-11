@@ -84,6 +84,6 @@ public static class LinqBenchmark
         return count * 1_000_003L + sum;
     }
 
-    private static long Checksum(IReadOnlyList<StockLine> lines) =>
+    private static long Checksum(List<StockLine> lines) =>
         lines.Count * 1_000_003L + lines.Sum(l => (long)l.Quantity);
 }
